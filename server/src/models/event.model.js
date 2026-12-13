@@ -35,7 +35,7 @@ export function createEventModel(db) {
             const offset = Math.max(Number(options.offset ?? 0), 0);
             return query(trx)('events')
                 .select(EVENT_COLUMNS)
-                .where('starts_at', '>=', options.now ?? new Date())
+                .where('starts_at', '>', options.now ?? new Date())
                 .orderBy('starts_at', 'asc')
                 .limit(limit)
                 .offset(offset);

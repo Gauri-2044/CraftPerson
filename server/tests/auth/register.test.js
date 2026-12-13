@@ -52,4 +52,83 @@ describe('POST /api/auth/register', () => {
         expect(storedUser.password_hash).not.toBe(password);
         await expect(bcrypt.compare(password, storedUser.password_hash)).resolves.toBe(true);
     });
+
+    it.each([
+        ['missing name', { email: 'missing-name@example.com', password: 'SecurePassword123' }],
+        ['empty name', { name: '   ', email: 'empty-name@example.com', password: 'SecurePassword123' }],
+        ['missing email', { name: 'Gauri', password: 'SecurePassword123' }],
+        ['invalid email', { name: 'Gauri', email: 'not-an-email', password: 'SecurePassword123' }],
+        ['missing password', { name: 'Gauri', email: 'missing-password@example.com' }],
+        ['short password', { name: 'Gauri', email: 'short-password@example.com', password: 'Short1' }],
+    ])('rejects $0 without creating a record', async (_label, payload) => {
+        const before = await db('users').count({ count: '*' }).first();
+
+        const response = await request(app)
+            .post('/api/auth/register')
+            .send(payload);
+
+        expect(response.status).toBe(400);
+        expect(response.body).toHaveProperty('code', 'VALIDATION_ERROR');
+
+        const after = await db('users').count({ count: '*' }).first();
+        expect(Number(after.count)).toBe(Number(before.count));
+    });
+
+    it('rejects a duplicate email with 409', async () => {
+        const email = `duplicate-${Date.now()}@example.com`;
+
+        await request(app).post('/api/auth/register').send({
+            name: 'First User',
+            email,
+            password: 'SecurePassword123',
+        });
+
+        const response = await request(app).post('/api/auth/register').send({
+            name: 'Second User',
+            email,
+            password: 'AnotherPassword123',
+        });
+
+        expect(response.status).toBe(409);
+        expect(response.body).toHaveProperty('code', 'DUPLICATE_EMAIL');
+        const duplicateCount = await db('users').where({ email }).count({ count: '*' }).first();
+        expect(Number(duplicateCount.count)).toBe(1);
+    });
+
+    it('normalizes email whitespace and letter casing', async () => {
+        const email = `normalize-${Date.now()}@example.com`;
+        const firstResponse = await request(app).post('/api/auth/register').send({
+            name: 'Gauri',
+            email: `  ${email.toUpperCase()}  `,
+            password: 'SecurePassword123',
+        });
+
+        expect(firstResponse.status).toBe(201);
+        expect(firstResponse.body.user.email).toBe(email);
+
+        const duplicateResponse = await request(app).post('/api/auth/register').send({
+            name: 'Other',
+            email,
+            password: 'SecurePassword123',
+        });
+
+        expect(duplicateResponse.status).toBe(409);
+    });
+
+    it('ignores an admin role submitted by public registration', async () => {
+        const email = `customer-${Date.now()}@example.com`;
+
+        const response = await request(app).post('/api/auth/register').send({
+            name: 'Gauri',
+            email,
+            password: 'SecurePassword123',
+            role: 'admin',
+        });
+
+        expect(response.status).toBe(201);
+        expect(response.body.user.role).toBe('customer');
+
+        const storedUser = await db('users').where({ email }).first();
+        expect(storedUser.role).toBe('customer');
+    });
 });
