@@ -1,4 +1,5 @@
 import express from "express";
+import authRoutes from "./src/routes/auth.routes.js";
 
 const app = express();
 
@@ -11,6 +12,17 @@ app.get("/health", (req, res) => {
     status: "OK",
     message: "Event Ticket Booking API is running"
   });
+});
+
+app.use("/api/auth", authRoutes);
+
+app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
+    console.error(error);
+    return res.status(500).json({
+        message: "Internal server error",
+        code: "INTERNAL_ERROR",
+    });
 });
 
 export default app;
