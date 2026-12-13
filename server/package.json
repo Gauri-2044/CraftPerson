@@ -15,7 +15,9 @@
     "migrate:status": "knex migrate:status",
     "migrate:rollback": "knex migrate:rollback",
     "migrate:rollback:test": "cross-env NODE_ENV=test knex migrate:rollback",
-    "migrate:rollback:production": "cross-env NODE_ENV=production knex migrate:rollback"
+    "migrate:rollback:production": "cross-env NODE_ENV=production knex migrate:rollback",
+    "seed:dev": "cross-env NODE_ENV=development node scripts/seed-events.js",
+    "seed:test": "cross-env NODE_ENV=test ALLOW_TEST_SEED=true node scripts/seed-events.js"
   },
   "keywords": [],
   "type": "module",
