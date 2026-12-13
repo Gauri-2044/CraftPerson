@@ -10,7 +10,7 @@ npm run dev              # http://localhost:5173
 npm run build
 ```
 - `VITE_API_BASE_URL`: backend base URL (default `http://localhost:3000/api`).
-- `VITE_USE_MOCK_DATA=true`: sample data in memory. Log in with any email starting with `admin` to see the admin UI. Nothing is saved to the database.
+- `VITE_USE_MOCK_DATA=true`: show in-memory sample events only. Registration and login still use the backend; booking sample events is disabled. Sample events are not saved to the database. Admin access requires a real administrator account.
 
 ## Connect to the backend
 

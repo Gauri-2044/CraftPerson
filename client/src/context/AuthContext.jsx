@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, isMockMode, setUnauthorizedHandler, tokenStore } from '../services/api.js';
+import { api, setUnauthorizedHandler, tokenStore } from '../services/api.js';
 
 const USER_KEY = 'etb_user';
 const AuthContext = createContext(null);
@@ -26,7 +26,6 @@ const userFromToken = (token) => {
 const restoreUser = () => {
   const token = tokenStore.get();
   if (!token) return null;
-  if (isMockMode) return readStoredUser();
 
   try {
     const payload = decodeTokenPayload(token);

@@ -1,7 +1,7 @@
-import { api as mockApi } from './mockApi.js';
+import { api as sampleEventsApi } from './mockApi.js';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000/api';
-const USE_MOCK = import.meta.env.VITE_USE_MOCK_DATA === 'true';
+const USE_MOCK_EVENTS = import.meta.env.VITE_USE_MOCK_DATA === 'true';
 const TOKEN_KEY = 'etb_token';
 
 export class ApiError extends Error {
@@ -141,5 +141,6 @@ const realApi = {
   cancelBooking: (id) => request(`/bookings/${id}/cancel`, { method: 'POST' }),
 };
 
-export const api = USE_MOCK ? mockApi : realApi;
-export const isMockMode = USE_MOCK;
+export const api = realApi;
+export const mockEventApi = sampleEventsApi;
+export const isMockEventMode = USE_MOCK_EVENTS;

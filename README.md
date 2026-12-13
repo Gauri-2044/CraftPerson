@@ -347,7 +347,7 @@ VITE_API_BASE_URL=http://localhost:3000/api
 VITE_USE_MOCK_DATA=false
 ```
 
-Set `VITE_USE_MOCK_DATA=true` to use the in-memory sample API instead of the server; changes in mock mode are not saved to MySQL.
+Set `VITE_USE_MOCK_DATA=true` to show in-memory sample events while keeping registration, login, bookings, and admin operations connected to the backend. Booking sample events is disabled, and sample events are not saved to MySQL.
 
 ### Optional Railway and Vercel deployment
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from '../services/api.js';
+import { api, isMockEventMode, mockEventApi } from '../services/api.js';
 import SearchBar from '../components/SearchBar.jsx';
 import CategoryFilter from '../components/CategoryFilter.jsx';
 import EventCard from '../components/EventCard.jsx';
@@ -39,9 +39,10 @@ export default function EventsPage() {
         const hasFilters = Object.entries(filters).some(([key, value]) => (
           !['sortBy', 'sortOrder'].includes(key) && value !== ''
         ));
+        const eventsApi = isMockEventMode ? mockEventApi : api;
         const result = hasFilters
-          ? await api.searchEvents({ ...filters, page, limit: 9, signal: controller.signal })
-          : await api.getEvents({ page, limit: 9, sortBy: filters.sortBy, sortOrder: filters.sortOrder, signal: controller.signal });
+          ? await eventsApi.searchEvents({ ...filters, page, limit: 9, signal: controller.signal })
+          : await eventsApi.getEvents({ page, limit: 9, sortBy: filters.sortBy, sortOrder: filters.sortOrder, signal: controller.signal });
         setEvents(result.data);
         setPagination(result.pagination);
         setKnownCategories((previous) => [...new Set([...previous, ...result.data.map((event) => event.category)])]);

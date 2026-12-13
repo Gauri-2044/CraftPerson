@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { api } from '../services/api.js';
+import { api, isMockEventMode, mockEventApi } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { eventStatus } from '../components/EventCard.jsx';
 import { useToast } from '../components/ToastProvider.jsx';
@@ -19,9 +19,10 @@ export default function EventDetailsPage() {
   const [loadError, setLoadError] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [booking, setBooking] = useState(false);
+  const eventsApi = isMockEventMode ? mockEventApi : api;
 
   async function loadEvent(signal) {
-    const result = await api.getEvents({ page: 1, limit: 100, signal });
+    const result = await eventsApi.getEvents({ page: 1, limit: 100, signal });
     const found = result.data.find((item) => String(item.id) === id);
     return found ?? initialEvent ?? null;
   }
@@ -52,6 +53,7 @@ export default function EventDetailsPage() {
   if (!event) return <main className="mx-auto max-w-2xl px-4 py-14"><EmptyState title="Event not found"><Link to="/" className="underline">Back to events</Link></EmptyState></main>;
 
   const status = eventStatus(event);
+  const canBook = !isMockEventMode && status.bookable;
   const quantityError = !Number.isInteger(quantity) || quantity < 1 ? 'Enter a whole number, at least 1.'
     : quantity > event.availableSeats ? `Only ${event.availableSeats} seats are available.` : '';
 
@@ -90,21 +92,30 @@ export default function EventDetailsPage() {
       </section>
 
       <aside className="card h-fit space-y-4 p-6" aria-label="Book tickets">
-        <h2 className="text-xl text-forest">Book tickets</h2>
-        <div>
-          <label htmlFor="quantity" className="mb-1.5 block text-sm font-medium">Number of tickets</label>
-          <input id="quantity" type="number" min="1" max={event.availableSeats} step="1" className="input" disabled={!status.bookable}
-            value={Number.isNaN(quantity) ? '' : quantity} onChange={(e) => setQuantity(e.target.valueAsNumber)} aria-invalid={Boolean(quantityError)} />
-          {status.bookable && quantityError && <p className="mt-1 text-xs text-red-700">{quantityError}</p>}
-        </div>
-        <p className="flex justify-between border-t border-line pt-4 text-sm">
-          <span className="text-muted">Estimated total</span>
-          <span className="font-medium">{quantityError ? '—' : formatMoney(quantity * event.ticketPrice)}</span>
-        </p>
-        <button className="btn-primary w-full" onClick={handleBook} disabled={!status.bookable || Boolean(quantityError) || booking}>
-          {!status.bookable ? status.label : booking ? 'Booking…' : user ? 'Book tickets' : 'Log in to book'}
-        </button>
-        <p className="text-xs text-muted">The final price is confirmed by the server when you book.</p>
+        {isMockEventMode ? (
+          <>
+            <h2 className="text-xl text-forest">Sample event</h2>
+            <p className="text-sm text-muted">Sample events are for browsing only. Booking is disabled.</p>
+          </>
+        ) : (
+          <>
+            <h2 className="text-xl text-forest">Book tickets</h2>
+            <div>
+              <label htmlFor="quantity" className="mb-1.5 block text-sm font-medium">Number of tickets</label>
+              <input id="quantity" type="number" min="1" max={event.availableSeats} step="1" className="input" disabled={!canBook}
+                value={Number.isNaN(quantity) ? '' : quantity} onChange={(e) => setQuantity(e.target.valueAsNumber)} aria-invalid={Boolean(quantityError)} />
+              {canBook && quantityError && <p className="mt-1 text-xs text-red-700">{quantityError}</p>}
+            </div>
+            <p className="flex justify-between border-t border-line pt-4 text-sm">
+              <span className="text-muted">Estimated total</span>
+              <span className="font-medium">{quantityError ? '—' : formatMoney(quantity * event.ticketPrice)}</span>
+            </p>
+            <button className="btn-primary w-full" onClick={handleBook} disabled={!canBook || Boolean(quantityError) || booking}>
+              {!status.bookable ? status.label : booking ? 'Booking…' : user ? 'Book tickets' : 'Log in to book'}
+            </button>
+            <p className="text-xs text-muted">The final price is confirmed by the server when you book.</p>
+          </>
+        )}
       </aside>
     </main>
   );

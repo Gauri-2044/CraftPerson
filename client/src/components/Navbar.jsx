@@ -1,6 +1,6 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import { isMockMode } from '../services/api.js';
+import { isMockEventMode } from '../services/api.js';
 
 const linkClass = ({ isActive }) =>
   `rounded-full px-3 py-1.5 text-sm ${isActive ? 'bg-lime text-forest font-medium' : 'text-ink hover:text-forest'}`;
@@ -11,9 +11,9 @@ export default function Navbar() {
 
   return (
     <header className="border-b border-line bg-mint">
-      {isMockMode && (
+      {isMockEventMode && (
         <p className="bg-lime px-4 py-1 text-center text-xs text-forest">
-          Sample data mode: nothing you do here is saved to the real database.
+          Sample events are for browsing only. Sign-in and account data use the backend; booking sample events is disabled.
         </p>
       )}
       <nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4" aria-label="Main">
