@@ -26,6 +26,11 @@ export function createEventModel(db) {
             return query(trx)('events').select(EVENT_COLUMNS).where({ id }).first();
         },
 
+        async findEventByIdForUpdate(id, trx) {
+            if (!trx) throw new Error('A transaction is required to lock an event row');
+            return trx('events').select(EVENT_COLUMNS).where({ id }).forUpdate().first();
+        },
+
         async findEventByCode(eventCode, trx) {
             return query(trx)('events').select(EVENT_COLUMNS).where({ event_code: eventCode }).first();
         },
@@ -102,11 +107,18 @@ export function createEventModel(db) {
         },
 
         async addSeats(eventId, quantity, trx) {
-            if (!Number.isInteger(quantity) || quantity <= 0) throw new Error('quantity must be a positive integer');
+            if (!Number.isSafeInteger(quantity) || quantity <= 0) throw new Error('quantity must be a positive integer');
+            const maxUnsignedInt = 4294967295;
             const affected = await query(trx)('events')
                 .where({ id: eventId })
-                .whereRaw('available_seats + ? <= total_seats', [quantity])
-                .increment('available_seats', quantity)
+                .whereRaw('total_seats <= ? AND available_seats <= ?', [
+                    maxUnsignedInt - quantity,
+                    maxUnsignedInt - quantity,
+                ])
+                .increment({
+                    total_seats: quantity,
+                    available_seats: quantity,
+                })
                 .update({ updated_at: db.fn.now() });
             return affected === 1 ? this.findEventById(eventId, trx) : null;
         },

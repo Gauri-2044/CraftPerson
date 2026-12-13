@@ -236,6 +236,31 @@ export function createEventService(db) {
             return toPaginatedDto(result);
         },
 
+        async addSeats(id, quantity) {
+            if (!Number.isSafeInteger(id) || id <= 0) {
+                throw new EventServiceError('Invalid event id', 'VALIDATION_ERROR', 400);
+            }
+            if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+                throw new EventServiceError('seats must be a positive integer', 'VALIDATION_ERROR', 400);
+            }
+
+            return db.transaction(async (trx) => {
+                const existing = await events.findEventByIdForUpdate(id, trx);
+                if (!existing) throw new EventServiceError('Event not found', 'EVENT_NOT_FOUND', 404);
+
+                const updated = await events.addSeats(id, quantity, trx);
+                if (!updated) {
+                    throw new EventServiceError('Event capacity limit exceeded', 'INVENTORY_LIMIT', 409);
+                }
+
+                return {
+                    id: updated.id,
+                    totalSeats: Number(updated.total_seats),
+                    availableSeats: Number(updated.available_seats),
+                };
+            });
+        },
+
         async updateEvent(id, data) {
             if (!Number.isInteger(id) || id <= 0) {
                 throw new EventServiceError('Invalid event id', 'VALIDATION_ERROR', 400);

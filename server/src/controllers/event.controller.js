@@ -22,6 +22,21 @@ export async function createEvent(req, res, next) {
     }
 }
 
+export async function addEventSeats(req, res, next) {
+    try {
+        const event = await eventService.addSeats(
+            Number(req.params.id),
+            req.body?.seats,
+        );
+        return res.status(200).json({
+            message: 'Seats added successfully',
+            event,
+        });
+    } catch (error) {
+        return sendError(error, res, next);
+    }
+}
+
 export async function listUpcomingEvents(req, res, next) {
     try {
         const result = await eventService.getUpcomingEvents(req.query);

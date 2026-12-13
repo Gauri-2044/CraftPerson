@@ -27,11 +27,37 @@ export function createBookingModel(db) {
             return query(trx)('bookings').select(BOOKING_COLUMNS).where({ id }).first();
         },
 
+        async findBookingByIdForUpdate(id, trx) {
+            if (!trx) throw new Error('A transaction is required to lock a booking row');
+            return trx('bookings').select(BOOKING_COLUMNS).where({ id }).forUpdate().first();
+        },
+
         async findBookingsByUserId(userId, options = {}, trx) {
             const limit = Math.min(Math.max(Number(options.limit ?? 20), 1), 100);
             const offset = Math.max(Number(options.offset ?? 0), 0);
             return query(trx)('bookings').select(BOOKING_COLUMNS).where({ user_id: userId })
-                .orderBy('booked_at', 'desc').limit(limit).offset(offset);
+                .orderBy('booked_at', 'desc').orderBy('id', 'desc').limit(limit).offset(offset);
+        },
+
+        async findBookingHistoryByUserId(userId, trx) {
+            return query(trx)('bookings')
+                .leftJoin('events', 'bookings.event_id', 'events.id')
+                .select(
+                    'bookings.id',
+                    'bookings.event_id',
+                    'events.name as event_name',
+                    'events.venue',
+                    'events.starts_at',
+                    'bookings.ticket_quantity',
+                    'bookings.unit_price_snapshot',
+                    'bookings.total_price',
+                    'bookings.status',
+                    'bookings.booked_at',
+                    'bookings.cancelled_at',
+                )
+                .where('bookings.user_id', userId)
+                .orderBy('bookings.booked_at', 'desc')
+                .orderBy('bookings.id', 'desc');
         },
 
         async findBookingsByEventId(eventId, options = {}, trx) {
