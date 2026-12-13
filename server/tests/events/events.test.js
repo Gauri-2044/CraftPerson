@@ -160,9 +160,8 @@ describe('GET /api/events', () => {
 
         const response = await request(app).get('/api/events');
         expect(response.status).toBe(200);
-        expect(response.body).toBeInstanceOf(Array);
-        expect(response.body.map((event) => event.eventCode)).toEqual(['GET-EARLIER', 'GET-LATER']);
-        expect(response.body[0]).toMatchObject({
+        expect(response.body.data.map((event) => event.eventCode)).toEqual(['GET-EARLIER', 'GET-LATER']);
+        expect(response.body.data[0]).toMatchObject({
             eventCode: 'GET-EARLIER',
             name: 'Earlier Event',
             venue: 'Pune Convention Centre',
@@ -170,6 +169,7 @@ describe('GET /api/events', () => {
             ticketPrice: '799.00',
             seatsAvailable: 100,
         });
+        expect(response.body.pagination).toEqual({ page: 1, limit: 10, totalItems: 2, totalPages: 1 });
     });
 
     it('excludes an event starting at the current instant', async () => {
@@ -179,13 +179,19 @@ describe('GET /api/events', () => {
         });
         const response = await request(app).get('/api/events');
         expect(response.status).toBe(200);
-        expect(response.body).toEqual([]);
+        expect(response.body).toEqual({
+            data: [],
+            pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 0 },
+        });
     });
 
     it('returns an empty array when no upcoming events exist', async () => {
         const response = await request(app).get('/api/events');
         expect(response.status).toBe(200);
-        expect(response.body).toEqual([]);
+        expect(response.body).toEqual({
+            data: [],
+            pagination: { page: 1, limit: 10, totalItems: 0, totalPages: 0 },
+        });
     });
 });
 

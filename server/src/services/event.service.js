@@ -69,6 +69,103 @@ function duplicateCode(error) {
     return error?.code === 'ER_DUP_ENTRY';
 }
 
+function invalidQuery(message) {
+    return new EventServiceError(message, 'VALIDATION_ERROR', 400);
+}
+
+function parseDateBoundary(value, name) {
+    if (typeof value !== 'string') throw invalidQuery(`${name} must be a valid UTC date`);
+    const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    const dateTime = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.exec(value);
+    const match = dateOnly ?? dateTime;
+    if (!match) throw invalidQuery(`${name} must be a valid UTC date`);
+
+    const [year, month, day] = match.slice(1).map(Number);
+    const utcDate = new Date(Date.UTC(year, month - 1, day));
+    if (utcDate.getUTCFullYear() !== year || utcDate.getUTCMonth() !== month - 1 || utcDate.getUTCDate() !== day) {
+        throw invalidQuery(`${name} must be a valid UTC date`);
+    }
+    return `${match[1]}-${match[2]}-${match[3]}`;
+}
+
+function parsePagination(query) {
+    const parsePositiveInteger = (value, fallback, name) => {
+        if (value === undefined) return fallback;
+        if (typeof value !== 'string' || !/^\d+$/.test(value) || Number(value) < 1) {
+            throw invalidQuery(`${name} must be a positive integer`);
+        }
+        return Number(value);
+    };
+
+    const page = parsePositiveInteger(query.page, 1, 'page');
+    const requestedLimit = parsePositiveInteger(query.limit, 10, 'limit');
+    const limit = Math.min(requestedLimit, 100);
+    const sortBy = query.sortBy ?? 'startsAt';
+    const sortOrder = query.sortOrder ?? 'asc';
+    if (!['startsAt', 'ticketPrice', 'name'].includes(sortBy)) {
+        throw invalidQuery('sortBy must be startsAt, ticketPrice, or name');
+    }
+    if (!['asc', 'desc'].includes(String(sortOrder).toLowerCase())) {
+        throw invalidQuery('sortOrder must be asc or desc');
+    }
+
+    return { page, limit, sortBy, sortOrder: String(sortOrder).toLowerCase() };
+}
+
+function parsePrice(value, name) {
+    if (value === undefined) return undefined;
+    if (value === '' || !Number.isFinite(Number(value)) || Number(value) < 0) {
+        throw invalidQuery(`${name} must be a non-negative number`);
+    }
+    return Number(value);
+}
+
+function parseEventSearchQuery(query = {}) {
+    const pagination = parsePagination(query);
+    const filters = {};
+    for (const field of ['name', 'venue', 'category']) {
+        if (query[field] !== undefined && String(query[field]).trim()) {
+            filters[field] = String(query[field]).trim();
+        }
+    }
+
+    if (query.dateFrom !== undefined) {
+        const date = parseDateBoundary(query.dateFrom, 'dateFrom');
+        filters.dateFrom = `${date} 00:00:00`;
+    }
+    if (query.dateTo !== undefined) {
+        const date = parseDateBoundary(query.dateTo, 'dateTo');
+        const nextDay = new Date(`${date}T00:00:00.000Z`);
+        nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+        filters.dateToExclusive = `${nextDay.toISOString().slice(0, 10)} 00:00:00`;
+    }
+    if (filters.dateFrom && filters.dateToExclusive
+        && filters.dateFrom.slice(0, 10) >= filters.dateToExclusive.slice(0, 10)) {
+        throw invalidQuery('dateFrom must not be later than dateTo');
+    }
+
+    filters.minPrice = parsePrice(query.minPrice, 'minPrice');
+    filters.maxPrice = parsePrice(query.maxPrice, 'maxPrice');
+    if (filters.minPrice !== undefined && filters.maxPrice !== undefined
+        && filters.minPrice > filters.maxPrice) {
+        throw invalidQuery('minPrice must not exceed maxPrice');
+    }
+    filters.upcomingAfter = new Date();
+    return { filters, pagination };
+}
+
+function toPaginatedDto(result) {
+    return {
+        data: result.items.map(toEventDto),
+        pagination: {
+            page: result.page,
+            limit: result.limit,
+            totalItems: result.total,
+            totalPages: Math.ceil(result.total / result.limit),
+        },
+    };
+}
+
 function mapUpdateInput(data) {
     const updates = {};
     const fields = {
@@ -127,9 +224,16 @@ export function createEventService(db) {
             }
         },
 
-        async getUpcomingEvents() {
-            const rows = await events.getUpcomingEvents({ now: new Date() });
-            return rows.map(toEventDto);
+        async getUpcomingEvents(query = {}) {
+            const pagination = parsePagination(query);
+            const result = await events.searchEvents({ upcomingAfter: new Date() }, pagination);
+            return toPaginatedDto(result);
+        },
+
+        async searchEvents(query = {}) {
+            const { filters, pagination } = parseEventSearchQuery(query);
+            const result = await events.searchEvents(filters, pagination);
+            return toPaginatedDto(result);
         },
 
         async updateEvent(id, data) {

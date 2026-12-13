@@ -37,19 +37,36 @@ export function createEventModel(db) {
                 .select(EVENT_COLUMNS)
                 .where('starts_at', '>', options.now ?? new Date())
                 .orderBy('starts_at', 'asc')
+                .orderBy('id', 'asc')
                 .limit(limit)
                 .offset(offset);
         },
 
         async searchEvents(filters = {}, pagination = {}, trx) {
-            const page = Math.max(Number(pagination.page ?? 1), 1);
-            const limit = Math.min(Math.max(Number(pagination.limit ?? 20), 1), 100);
+            const page = Number(pagination.page ?? 1);
+            const limit = Number(pagination.limit ?? 10);
             const offset = (page - 1) * limit;
+            const sortColumns = {
+                startsAt: 'starts_at',
+                ticketPrice: 'ticket_price',
+                name: 'name',
+            };
+            const sortColumn = sortColumns[pagination.sortBy] ?? 'starts_at';
+            const sortOrder = pagination.sortOrder === 'desc' ? 'desc' : 'asc';
 
             const applyFilters = (builder) => {
-                if (filters.name) builder.where('name', 'like', `%${filters.name}%`);
-                if (filters.venue) builder.where('venue', 'like', `%${filters.venue}%`);
+                if (filters.name) {
+                    const pattern = `%${String(filters.name).replace(/[!%_]/g, '!$&').toLowerCase()}%`;
+                    builder.whereRaw("LOWER(??) LIKE ? ESCAPE '!'", ['name', pattern]);
+                }
+                if (filters.venue) {
+                    const pattern = `%${String(filters.venue).replace(/[!%_]/g, '!$&').toLowerCase()}%`;
+                    builder.whereRaw("LOWER(??) LIKE ? ESCAPE '!'", ['venue', pattern]);
+                }
                 if (filters.category) builder.where({ category: filters.category });
+                builder.where('starts_at', '>', filters.upcomingAfter ?? new Date());
+                if (filters.dateFrom) builder.where('starts_at', '>=', filters.dateFrom);
+                if (filters.dateToExclusive) builder.where('starts_at', '<', filters.dateToExclusive);
                 if (filters.startDate) builder.where('starts_at', '>=', filters.startDate);
                 if (filters.endDate) builder.where('starts_at', '<=', filters.endDate);
                 if (filters.minPrice !== undefined) builder.where('ticket_price', '>=', filters.minPrice);
@@ -60,7 +77,8 @@ export function createEventModel(db) {
             const countQuery = applyFilters(query(trx)('events').count({ total: '*' }));
             const [{ total }] = await countQuery;
             const items = await applyFilters(query(trx)('events').select(EVENT_COLUMNS))
-                .orderBy('starts_at', 'asc')
+                .orderBy(sortColumn, sortOrder)
+                .orderBy('id', 'asc')
                 .limit(limit)
                 .offset(offset);
 

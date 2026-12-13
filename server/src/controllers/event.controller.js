@@ -24,8 +24,17 @@ export async function createEvent(req, res, next) {
 
 export async function listUpcomingEvents(req, res, next) {
     try {
-        const events = await eventService.getUpcomingEvents();
-        return res.status(200).json(events);
+        const result = await eventService.getUpcomingEvents(req.query);
+        return res.status(200).json(result);
+    } catch (error) {
+        return sendError(error, res, next);
+    }
+}
+
+export async function searchEvents(req, res, next) {
+    try {
+        const result = await eventService.searchEvents(req.query);
+        return res.status(200).json(result);
     } catch (error) {
         return sendError(error, res, next);
     }
