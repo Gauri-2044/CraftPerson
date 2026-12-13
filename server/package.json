@@ -5,13 +5,30 @@
   "main": "server.js",
   "module": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "start": "node server.js",
+    "test": "cross-env NODE_ENV=test vitest run",
+    "test:watch": "cross-env NODE_ENV=test vitest",
+    "db:check": "node src/db/verify.js",
+    "migrate:dev": "cross-env NODE_ENV=development knex migrate:latest",
+    "migrate:test": "cross-env NODE_ENV=test knex migrate:latest",
+    "migrate:status": "knex migrate:status",
+    "migrate:rollback": "knex migrate:rollback",
+    "migrate:rollback:test": "cross-env NODE_ENV=test knex migrate:rollback",
+    "migrate:rollback:production": "cross-env NODE_ENV=production knex migrate:rollback"
   },
   "keywords": [],
   "type": "module",
   "dependencies": {
+    "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "knex": "^3.3.0",
+    "mysql2": "^3.26.6",
     "nodemon": "^3.1.14"
+  },
+  "devDependencies": {
+    "cross-env": "^10.1.0",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
   }
 }
