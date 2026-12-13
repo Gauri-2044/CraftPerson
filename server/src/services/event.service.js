@@ -61,6 +61,7 @@ function toEventDto(event) {
         category: event.category,
         startsAt: event.starts_at,
         ticketPrice: String(event.ticket_price),
+        totalSeats: Number(event.total_seats),
         seatsAvailable: Number(event.available_seats),
     };
 }

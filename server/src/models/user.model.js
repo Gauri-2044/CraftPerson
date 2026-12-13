@@ -33,6 +33,13 @@ export function createUserModel(db) {
             return row ? pickColumns(row, PUBLIC_COLUMNS) : null;
         },
 
+        async findUserForAuthentication(email, trx) {
+            return query(trx)('users')
+                .select('id', 'name', 'email', 'role', 'password_hash')
+                .where({ email })
+                .first();
+        },
+
         async updateUser(id, updateData, trx) {
             const updates = {};
             for (const column of Object.keys(updateData ?? {})) {

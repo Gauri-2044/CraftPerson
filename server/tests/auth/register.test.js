@@ -1,12 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import app from '../../app.js';
 import { getDb } from '../../src/db/knex.js';
 
 const db = getDb();
+const jwtSecret = 'auth-integration-test-secret';
 
 beforeAll(async () => {
+    process.env.JWT_SECRET = jwtSecret;
     await db.migrate.latest();
 });
 
@@ -130,5 +133,43 @@ describe('POST /api/auth/register', () => {
 
         const storedUser = await db('users').where({ email }).first();
         expect(storedUser.role).toBe('customer');
+    });
+});
+
+describe('POST /api/auth/login', () => {
+    it('returns a signed token and safe user data for valid credentials', async () => {
+        const credentials = {
+            name: 'Login User',
+            email: `login-${Date.now()}@example.com`,
+            password: 'SecurePassword123',
+        };
+        await request(app).post('/api/auth/register').send(credentials);
+
+        const response = await request(app)
+            .post('/api/auth/login')
+            .send({ email: credentials.email.toUpperCase(), password: credentials.password });
+
+        expect(response.status).toBe(200);
+        expect(response.body.user).toMatchObject({
+            name: credentials.name,
+            email: credentials.email,
+            role: 'customer',
+        });
+        expect(response.body).not.toHaveProperty('password_hash');
+        expect(response.body.user).not.toHaveProperty('password_hash');
+        expect(jwt.verify(response.body.token, jwtSecret)).toMatchObject({
+            sub: response.body.user.id,
+            role: 'customer',
+            email: credentials.email,
+        });
+    });
+
+    it('returns the same unauthorized response for invalid credentials', async () => {
+        const response = await request(app)
+            .post('/api/auth/login')
+            .send({ email: 'unknown@example.com', password: 'incorrect-password' });
+
+        expect(response.status).toBe(401);
+        expect(response.body.code).toBe('INVALID_CREDENTIALS');
     });
 });
