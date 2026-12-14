@@ -1,5 +1,7 @@
 # Gathr — Event Ticket Booking
 
+[![CI](https://github.com/Gauri-2044/CraftPerson/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Gauri-2044/CraftPerson/actions/workflows/ci.yml)
+
 Gathr is a full-stack event booking app. Visitors can browse and search events; registered users can book tickets and manage bookings; administrators can manage events and inventory.
 
 **Live demo:** [event-booking-phi-one.vercel.app](https://event-booking-phi-one.vercel.app)
@@ -83,6 +85,8 @@ All API routes use the `/api` prefix. Browser requests use an `HttpOnly` session
 **Coverage:** 87.11% statements · 77.88% branches · 94.26% functions · 89.34% lines.
 
 Run `npm test -- --coverage` from `server` after configuring `TEST_DB_*` in `server/.env`. The frontend production build also passed.
+
+GitHub Actions runs MySQL migrations, backend tests with coverage, and the frontend build on pushes and pull requests to `main`.
 
 ## Security notes
 
