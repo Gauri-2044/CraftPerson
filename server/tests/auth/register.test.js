@@ -137,7 +137,7 @@ describe('POST /api/auth/register', () => {
 });
 
 describe('POST /api/auth/login', () => {
-    it('returns a signed token and safe user data for valid credentials', async () => {
+    it('sets an HttpOnly session cookie and returns safe user data for valid credentials', async () => {
         const credentials = {
             name: 'Login User',
             email: `login-${Date.now()}@example.com`,
@@ -157,11 +157,35 @@ describe('POST /api/auth/login', () => {
         });
         expect(response.body).not.toHaveProperty('password_hash');
         expect(response.body.user).not.toHaveProperty('password_hash');
-        expect(jwt.verify(response.body.token, jwtSecret)).toMatchObject({
+        expect(response.body).not.toHaveProperty('token');
+        const cookie = response.headers['set-cookie']?.find((value) => value.startsWith('etb_access_token='));
+        expect(cookie).toMatch(/HttpOnly/i);
+        expect(cookie).toMatch(/SameSite=Lax/i);
+        const token = cookie.match(/etb_access_token=([^;]+)/)?.[1];
+        expect(jwt.verify(token, jwtSecret)).toMatchObject({
             sub: response.body.user.id,
             role: 'customer',
             email: credentials.email,
         });
+    });
+
+    it('authenticates with the session cookie and clears it on logout', async () => {
+        const agent = request.agent(app);
+        const credentials = {
+            name: 'Cookie User',
+            email: `cookie-${Date.now()}@example.com`,
+            password: 'SecurePassword123',
+        };
+        await agent.post('/api/auth/register').send(credentials);
+        await agent.post('/api/auth/login').send(credentials).expect(200);
+
+        await agent.get('/api/bookings/me').expect(200);
+        await agent.post('/api/auth/logout').expect(403);
+        await agent
+            .post('/api/auth/logout')
+            .set('Origin', 'http://localhost:5173')
+            .expect(204);
+        await agent.get('/api/bookings/me').expect(401);
     });
 
     it('returns the same unauthorized response for invalid credentials', async () => {

@@ -37,7 +37,7 @@ npm install
 Copy-Item .env.example .env
 ```
 
-Set the MySQL credentials and a strong `JWT_SECRET` in `server/.env`. Create the development and test databases using `server/database/create-databases.sql`. Then run:
+Set the MySQL credentials and a strong `JWT_SECRET` in `server/.env`. For production, set `CLIENT_ORIGINS` to the exact frontend origin. If deployed behind a trusted reverse proxy, set `TRUST_PROXY_HOPS` to its hop count. Create the development and test databases using `server/database/create-databases.sql`. Then run:
 
 ```powershell
 npm run migrate:dev
@@ -64,7 +64,7 @@ Public registration creates customer accounts only. To grant administrator acces
 
 ## API
 
-All API routes use the `/api` prefix. Protected routes require a bearer token.
+All API routes use the `/api` prefix. Browser requests use an `HttpOnly` session cookie; bearer tokens are also accepted by the API.
 
 | Method and route | Purpose |
 | --- | --- |
@@ -78,16 +78,16 @@ All API routes use the `/api` prefix. Protected routes require a bearer token.
 
 ## Tests
 
-**Backend (December 14, 2026):** 138 passed, 0 failed (14 test files). Tests cover authentication, event search and inventory, booking and cancellation, models, CORS, health checks, and database configuration.
+**Backend (December 14, 2026):** 143 passed, 0 failed (16 test files). Tests cover authentication, cookie security, event search and inventory, booking and cancellation, models, CORS, rate limiting, health checks, and database configuration.
 
-**Coverage:** 87.6% statements · 80.31% branches · 93.85% functions · 89.7% lines.
+**Coverage:** 87.11% statements · 77.88% branches · 94.26% functions · 89.34% lines.
 
-Run `npm test -- --coverage` from `server` after configuring `TEST_DB_*` in `server/.env`. The frontend build could not be verified: Windows Application Control blocked Rollup's native module.
+Run `npm test -- --coverage` from `server` after configuring `TEST_DB_*` in `server/.env`. The frontend production build also passed.
 
 ## Security notes
 
-The current client stores its JWT in `localStorage`, which can expose it to successful cross-site scripting. The API does not currently have rate limiting. Address both before exposing the app to untrusted production traffic.
+Browser sessions use an `HttpOnly` JWT cookie instead of storing the token in `localStorage`. Production cookies use `Secure` and `SameSite=None`; state-changing cookie requests require an allowed `Origin`. The API limits traffic to 300 requests per IP per 15 minutes, login to 10 attempts per 15 minutes, and registration to 5 attempts per hour. Limits use in-memory storage per server process; use a shared store when running multiple instances. Configure `TRUST_PROXY_HOPS` only for known reverse proxies so client IP-based limits work correctly.
 
 ## AI usage
 
-GitHub Copilot in VS Code assisted with requirements, implementation, tests, debugging, and documentation. Suggestions were reviewed and adapted; generated output was not treated as a substitute for testing or understanding the code.
+GitHub Copilot in VS Code assisted with implementation, tests, debugging, and documentation. Suggestions were reviewed and adapted.

@@ -1,5 +1,4 @@
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000/api';
-const TOKEN_KEY = 'etb_token';
 
 export class ApiError extends Error {
   constructor(message, status, code) {
@@ -9,19 +8,11 @@ export class ApiError extends Error {
   }
 }
 
-export const tokenStore = {
-  get: () => localStorage.getItem(TOKEN_KEY),
-  set: (token) => localStorage.setItem(TOKEN_KEY, token),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
-};
-
 let onUnauthorized = () => {};
 export const setUnauthorizedHandler = (handler) => { onUnauthorized = handler; };
 
 async function request(path, { method = 'GET', body, auth = true, signal } = {}) {
   const headers = { 'Content-Type': 'application/json' };
-  const token = tokenStore.get();
-  if (auth && token) headers.Authorization = `Bearer ${token}`;
 
   let response;
   try {
@@ -29,6 +20,7 @@ async function request(path, { method = 'GET', body, auth = true, signal } = {})
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: 'include',
       signal,
     });
   } catch (error) {
@@ -38,7 +30,7 @@ async function request(path, { method = 'GET', body, auth = true, signal } = {})
 
   const data = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
-    if (response.status === 401 && auth && token) onUnauthorized();
+    if (response.status === 401 && auth) onUnauthorized();
     throw new ApiError(data?.message ?? data?.error ?? `Request failed (${response.status})`, response.status, data?.code);
   }
   return data;
@@ -117,6 +109,7 @@ const makeEventParams = (options = {}) => {
 const realApi = {
   register: (payload) => request('/auth/register', { method: 'POST', body: payload, auth: false }),
   login: (email, password) => request('/auth/login', { method: 'POST', body: { email, password }, auth: false }),
+  logout: () => request('/auth/logout', { method: 'POST', auth: false }),
   getEvents: async ({ page = 1, limit = 10, sortBy = 'startsAt', sortOrder = 'asc', signal } = {}) => {
     const params = makeEventParams({ page, limit, sortBy, sortOrder });
     return mapPaginatedEvents(await request(`/events?${params}`, { signal }));

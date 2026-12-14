@@ -1,64 +1,41 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, setUnauthorizedHandler, tokenStore } from '../services/api.js';
+import { api, setUnauthorizedHandler } from '../services/api.js';
 
 const USER_KEY = 'etb_user';
+const LEGACY_TOKEN_KEY = 'etb_token';
 const AuthContext = createContext(null);
 
 const readStoredUser = () => {
-  try { return JSON.parse(localStorage.getItem(USER_KEY)); } catch { return null; }
-};
-
-const decodeTokenPayload = (token) => {
-  const encoded = token.split('.')[1];
-  if (!encoded) throw new Error('Invalid token');
-  const base64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
-  const payload = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='));
-  return JSON.parse(payload);
-};
-
-const userFromToken = (token) => {
   try {
-    const payload = decodeTokenPayload(token);
-    return { id: payload.id ?? payload.sub, name: payload.name, email: payload.email, role: payload.role ?? 'customer' };
-  } catch { return { role: 'customer' }; }
-};
-
-const restoreUser = () => {
-  const token = tokenStore.get();
-  if (!token) return null;
-
-  try {
-    const payload = decodeTokenPayload(token);
-    if (payload.exp && payload.exp * 1000 <= Date.now()) {
-      tokenStore.clear();
-      localStorage.removeItem(USER_KEY);
-      return null;
-    }
-    return readStoredUser() ?? userFromToken(token);
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+    const user = JSON.parse(localStorage.getItem(USER_KEY));
+    return user && typeof user === 'object' && user.id && user.role ? user : null;
   } catch {
-    tokenStore.clear();
-    localStorage.removeItem(USER_KEY);
     return null;
   }
 };
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(restoreUser);
+  const [user, setUser] = useState(readStoredUser);
 
-  const logout = useCallback(() => {
-    tokenStore.clear();
+  const clearUser = useCallback(() => {
     localStorage.removeItem(USER_KEY);
     setUser(null);
   }, []);
 
-  useEffect(() => { setUnauthorizedHandler(logout); }, [logout]);
+  const logout = useCallback(async () => {
+    clearUser();
+    await api.logout();
+  }, [clearUser]);
+
+  useEffect(() => { setUnauthorizedHandler(clearUser); }, [clearUser]);
 
   const login = useCallback(async (email, password) => {
     const data = await api.login(email, password);
-    const token = data.token ?? data.accessToken;
-    if (typeof token !== 'string' || !token) throw new Error('The server did not return an authentication token.');
-    const nextUser = data.user ?? userFromToken(token);
-    tokenStore.set(token);
+    const nextUser = data.user;
+    if (!nextUser || typeof nextUser.id !== 'number' || !nextUser.role) {
+      throw new Error('The server did not return valid user details.');
+    }
     localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
     setUser(nextUser);
   }, []);

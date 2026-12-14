@@ -1,5 +1,6 @@
 import { getDb } from '../db/knex.js';
 import { createAuthService } from '../services/auth.service.js';
+import { clearAuthCookie, setAuthCookie } from '../utils/auth-cookie.js';
 
 const authService = createAuthService(getDb());
 
@@ -28,8 +29,9 @@ export async function register(req, res, next) {
 
 export async function login(req, res, next) {
     try {
-        const result = await authService.login(req.body);
-        return res.status(200).json(result);
+        const { token, user } = await authService.login(req.body);
+        setAuthCookie(res, token);
+        return res.status(200).json({ user });
     } catch (error) {
         if (error.status) {
             return res.status(error.status).json({
@@ -39,4 +41,9 @@ export async function login(req, res, next) {
         }
         return next(error);
     }
+}
+
+export function logout(_req, res) {
+    clearAuthCookie(res);
+    return res.sendStatus(204);
 }
