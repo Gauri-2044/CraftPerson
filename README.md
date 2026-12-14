@@ -296,7 +296,7 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-The frontend is available at `http://localhost:5173`. Its `.env` should point `VITE_API_BASE_URL` to `http://localhost:3000/api` and set `VITE_USE_MOCK_DATA=false` to use the backend. Restart Vite after changing environment variables.
+The frontend is available at `http://localhost:5173`. Its `.env` should point `VITE_API_BASE_URL` to `http://localhost:3000/api`. Events are loaded from the backend database; available upcoming events can be booked after signing in. Restart Vite after changing environment variables.
 
 To create a production frontend build, run `npm run build` from `client`.
 
@@ -344,10 +344,7 @@ Production uses `MYSQL_URL` or all five variables `MYSQLHOST`, `MYSQLPORT`, `MYS
 
 ```dotenv
 VITE_API_BASE_URL=http://localhost:3000/api
-VITE_USE_MOCK_DATA=false
 ```
-
-Set `VITE_USE_MOCK_DATA=true` to show in-memory sample events while keeping registration, login, bookings, and admin operations connected to the backend. Booking sample events is disabled, and sample events are not saved to MySQL.
 
 ### Optional Railway and Vercel deployment
 
@@ -357,7 +354,7 @@ No hosting configuration file is checked into this repository. For a Railway bac
 npx knex migrate:latest --env production
 ```
 
-For Vercel, use `client` as the root directory and set `VITE_API_BASE_URL` to the backend URL ending in `/api`; set `VITE_USE_MOCK_DATA=false`. Rebuild/redeploy the frontend after changing Vite environment variables. No live deployment URL is documented here.
+For Vercel, use `client` as the root directory and set `VITE_API_BASE_URL` to the backend URL ending in `/api`. Rebuild/redeploy the frontend after changing Vite environment variables. No live deployment URL is documented here.
 
 ## Testing
 

@@ -1,7 +1,4 @@
-import { api as sampleEventsApi } from './mockApi.js';
-
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000/api';
-const USE_MOCK_EVENTS = import.meta.env.VITE_USE_MOCK_DATA === 'true';
 const TOKEN_KEY = 'etb_token';
 
 export class ApiError extends Error {
@@ -142,5 +139,3 @@ const realApi = {
 };
 
 export const api = realApi;
-export const mockEventApi = sampleEventsApi;
-export const isMockEventMode = USE_MOCK_EVENTS;

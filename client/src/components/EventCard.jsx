@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import { formatDateTime, formatMoney, hasStarted } from '../utils/format.js';
-import { isMockEventMode } from '../services/api.js';
 
 export function eventStatus(event) {
   if (hasStarted(event.startsAt)) return { label: 'Started', bookable: false };
@@ -21,12 +20,10 @@ export default function EventCard({ event }) {
       <div className="mt-auto flex items-end justify-between pt-5">
         <div>
           <p className="font-medium">{formatMoney(event.ticketPrice)}</p>
-          <p className={`text-xs ${status.bookable || isMockEventMode ? 'text-muted' : 'text-red-700'}`}>
-            {isMockEventMode ? 'Sample event · booking disabled' : status.label}
-          </p>
+          <p className={`text-xs ${status.bookable ? 'text-muted' : 'text-red-700'}`}>{status.label}</p>
         </div>
-        <Link to={`/events/${event.id}`} state={{ event }} className={!isMockEventMode && status.bookable ? 'btn-primary' : 'btn-outline'}>
-          {isMockEventMode ? 'View sample' : status.bookable ? 'Book now' : 'View details'}
+        <Link to={`/events/${event.id}`} state={{ event }} className={status.bookable ? 'btn-primary' : 'btn-outline'}>
+          {status.bookable ? 'Book now' : 'View details'}
         </Link>
       </div>
     </article>
