@@ -7,6 +7,7 @@ import RegisterPage from './pages/RegisterPage.jsx';
 import EventDetailsPage from './pages/EventDetailsPage.jsx';
 import MyBookingsPage from './pages/MyBookingsPage.jsx';
 import AdminDashboard from './pages/AdminDashboard.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
 import { ToastProvider } from './components/ToastProvider.jsx';
 
 export default function App() {
@@ -20,7 +21,7 @@ export default function App() {
         <Route path="/events/:id" element={<EventDetailsPage />} />
         <Route path="/my-bookings" element={<ProtectedRoute><MyBookingsPage /></ProtectedRoute>} />
         <Route path="/admin" element={<ProtectedRoute adminOnly><AdminDashboard /></ProtectedRoute>} />
-        <Route path="*" element={<p className="py-20 text-center text-muted">Page not found.</p>} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </ToastProvider>
   );
