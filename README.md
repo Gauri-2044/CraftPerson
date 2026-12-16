@@ -74,7 +74,7 @@ All API routes use the `/api` prefix. Browser requests use an `HttpOnly` session
 | `GET /events`, `GET /events/search` | Browse, filter, and sort events |
 | `POST /events`, `PUT /events/:id`, `DELETE /events/:id` | Admin event management |
 | `POST /events/:id/add-seats` | Add event inventory |
-| `POST /events/:id/book` | Book tickets |
+| `POST /events/:id/book` | Book tickets (`Idempotency-Key` header required; reuse it to safely retry the same request) |
 | `GET /bookings/me`, `POST /bookings/:id/cancel` | View or cancel bookings |
 | `GET /health` | Check API availability |
 

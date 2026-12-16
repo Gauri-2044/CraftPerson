@@ -1,6 +1,7 @@
 const BOOKING_COLUMNS = [
     'id', 'user_id', 'event_id', 'ticket_quantity', 'unit_price_snapshot',
-    'total_price', 'status', 'booked_at', 'cancelled_at',
+    'total_price', 'status', 'booked_at', 'cancelled_at', 'idempotency_key',
+    'idempotency_result',
 ];
 
 export function createBookingModel(db) {
@@ -19,8 +20,20 @@ export function createBookingModel(db) {
                 status: 'confirmed',
             };
             if (bookingData.booked_at) insert.booked_at = bookingData.booked_at;
+            if (bookingData.idempotency_key) insert.idempotency_key = bookingData.idempotency_key;
             const [id] = await query(trx)('bookings').insert(insert);
             return this.findBookingById(id, trx);
+        },
+
+        async findBookingByIdempotencyKey(userId, idempotencyKey, trx) {
+            return query(trx)('bookings').select(BOOKING_COLUMNS)
+                .where({ user_id: userId, idempotency_key: idempotencyKey }).first();
+        },
+
+        async setIdempotencyResult(id, result, trx) {
+            await query(trx)('bookings').where({ id }).update({
+                idempotency_result: JSON.stringify(result),
+            });
         },
 
         async findBookingById(id, trx) {

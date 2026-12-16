@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
+import { randomUUID } from 'node:crypto';
 import app from '../../app.js';
 import { getDb } from '../../src/db/knex.js';
 
@@ -50,6 +51,7 @@ function bookEvent(eventId, user, tickets) {
     return request(app)
         .post(`/api/events/${eventId}/book`)
         .set(withAuth(user))
+        .set('Idempotency-Key', randomUUID())
         .send({ tickets });
 }
 

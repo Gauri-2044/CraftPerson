@@ -15,8 +15,16 @@ function validDate(value) {
 }
 
 function validPrice(value) {
-    return value !== undefined && value !== null && value !== ''
-        && Number.isFinite(Number(value)) && Number(value) >= 0;
+    if (
+        typeof value !== 'number' &&
+        typeof value !== 'string'
+    ) {
+        return false;
+    }
+
+    return /^\d{1,8}(\.\d{1,2})?$/.test(
+        String(value)
+    );
 }
 
 function validateCreate(data) {

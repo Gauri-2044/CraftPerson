@@ -51,7 +51,7 @@ export function createBookingService(db) {
     const bookings = createBookingModel(db);
 
     return {
-        async createBooking(eventId, userId, ticketQuantity) {
+        async createBooking(eventId, userId, ticketQuantity, idempotencyKey) {
             if (!Number.isSafeInteger(eventId) || eventId <= 0) {
                 throw new BookingServiceError('Invalid event id', 'VALIDATION_ERROR', 400);
             }
@@ -61,38 +61,69 @@ export function createBookingService(db) {
             if (!Number.isSafeInteger(ticketQuantity) || ticketQuantity <= 0) {
                 throw new BookingServiceError('tickets must be a positive integer', 'VALIDATION_ERROR', 400);
             }
+            if (typeof idempotencyKey !== 'string' || !idempotencyKey.trim()
+                || idempotencyKey.trim().length > 255) {
+                throw new BookingServiceError('A valid Idempotency-Key header is required', 'INVALID_IDEMPOTENCY_KEY', 400);
+            }
+            const key = idempotencyKey.trim();
 
-            return db.transaction(async (trx) => {
-                const event = await events.findEventByIdForUpdate(eventId, trx);
-                if (!event) throw new BookingServiceError('Event not found', 'EVENT_NOT_FOUND', 404);
-                if (new Date(event.starts_at).getTime() <= Date.now()) {
-                    throw new BookingServiceError('Event has already started', 'EVENT_ALREADY_STARTED', 409);
+            const getOriginalResult = (booking) => {
+                if (booking.event_id !== eventId || booking.ticket_quantity !== ticketQuantity) {
+                    throw new BookingServiceError(
+                        'Idempotency-Key was already used for a different booking request',
+                        'IDEMPOTENCY_KEY_REUSED',
+                        409,
+                    );
                 }
-                if (Number(event.available_seats) < ticketQuantity) {
-                    throw new BookingServiceError('Not enough seats are available', 'INSUFFICIENT_SEATS', 409);
+                if (!booking.idempotency_result) {
+                    throw new Error('Booking idempotency result is missing');
                 }
+                return JSON.parse(booking.idempotency_result);
+            };
 
-                const unitPriceCents = priceInCents(event.ticket_price);
-                const totalPriceCents = unitPriceCents * BigInt(ticketQuantity);
-                if (totalPriceCents > 999999999999n) {
-                    throw new BookingServiceError('Booking total exceeds the supported amount', 'TOTAL_PRICE_TOO_LARGE', 400);
-                }
+            try {
+                return await db.transaction(async (trx) => {
+                    const existing = await bookings.findBookingByIdempotencyKey(userId, key, trx);
+                    if (existing) return getOriginalResult(existing);
 
-                const reserved = await events.decrementAvailableSeatsIfEnough(eventId, ticketQuantity, trx);
-                if (!reserved) {
-                    throw new BookingServiceError('Not enough seats are available', 'INSUFFICIENT_SEATS', 409);
-                }
+                    const event = await events.findEventByIdForUpdate(eventId, trx);
+                    if (!event) throw new BookingServiceError('Event not found', 'EVENT_NOT_FOUND', 404);
+                    if (new Date(event.starts_at).getTime() <= Date.now()) {
+                        throw new BookingServiceError('Event has already started', 'EVENT_ALREADY_STARTED', 409);
+                    }
+                    if (Number(event.available_seats) < ticketQuantity) {
+                        throw new BookingServiceError('Not enough seats are available', 'INSUFFICIENT_SEATS', 409);
+                    }
 
-                const booking = await bookings.createBooking({
-                    user_id: userId,
-                    event_id: eventId,
-                    ticket_quantity: ticketQuantity,
-                    unit_price_snapshot: formatCents(unitPriceCents),
-                    total_price: formatCents(totalPriceCents),
-                }, trx);
+                    const unitPriceCents = priceInCents(event.ticket_price);
+                    const totalPriceCents = unitPriceCents * BigInt(ticketQuantity);
+                    if (totalPriceCents > 999999999999n) {
+                        throw new BookingServiceError('Booking total exceeds the supported amount', 'TOTAL_PRICE_TOO_LARGE', 400);
+                    }
 
-                return bookingDto(booking);
-            });
+                    const reserved = await events.decrementAvailableSeatsIfEnough(eventId, ticketQuantity, trx);
+                    if (!reserved) {
+                        throw new BookingServiceError('Not enough seats are available', 'INSUFFICIENT_SEATS', 409);
+                    }
+
+                    const booking = await bookings.createBooking({
+                        user_id: userId,
+                        event_id: eventId,
+                        ticket_quantity: ticketQuantity,
+                        unit_price_snapshot: formatCents(unitPriceCents),
+                        total_price: formatCents(totalPriceCents),
+                        idempotency_key: key,
+                    }, trx);
+
+                    const result = bookingDto(booking);
+                    await bookings.setIdempotencyResult(booking.id, result, trx);
+                    return result;
+                });
+            } catch (error) {
+                const existing = await bookings.findBookingByIdempotencyKey(userId, key);
+                if (!existing) throw error;
+                return getOriginalResult(existing);
+            }
         },
 
         async getBookingsForUser(userId) {

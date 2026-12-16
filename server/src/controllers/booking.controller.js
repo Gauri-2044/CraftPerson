@@ -19,6 +19,7 @@ export async function createEventBooking(req, res, next) {
             Number(req.params.id),
             Number(req.user.sub),
             req.body?.tickets,
+            req.get('Idempotency-Key'),
         );
         return res.status(201).json({
             message: 'Booking confirmed successfully',

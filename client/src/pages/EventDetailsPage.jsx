@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -19,6 +19,7 @@ export default function EventDetailsPage() {
   const [loadError, setLoadError] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [booking, setBooking] = useState(false);
+  const bookingRequest = useRef(null);
 
   async function loadEvent(signal) {
     const result = await api.getEvents({ page: 1, limit: 100, signal });
@@ -59,8 +60,12 @@ export default function EventDetailsPage() {
   async function handleBook() {
     if (!user) return navigate('/login', { state: { from: `/events/${id}` } });
     setBooking(true);
+    if (bookingRequest.current?.eventId !== event.id || bookingRequest.current?.tickets !== quantity) {
+      bookingRequest.current = { eventId: event.id, tickets: quantity, key: crypto.randomUUID() };
+    }
     try {
-      const result = await api.bookTickets(event.id, quantity);
+      const result = await api.bookTickets(event.id, quantity, bookingRequest.current.key);
+      bookingRequest.current = null;
       showToast(`Booked ${quantity} ticket${quantity > 1 ? 's' : ''} for ${formatMoney(result.booking.totalPrice)}. See them in My bookings.`);
       setQuantity(1);
       try {
@@ -70,6 +75,7 @@ export default function EventDetailsPage() {
         showToast('Your booking succeeded, but availability could not be refreshed. Reload to see current seats.', { type: 'error' });
       }
     } catch (err) {
+      if (err.status > 0 && err.status < 500) bookingRequest.current = null;
       showToast(err.message, { type: 'error' });
     } finally {
       setBooking(false);

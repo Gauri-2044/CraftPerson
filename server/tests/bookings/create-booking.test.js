@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
+import { randomUUID } from 'node:crypto';
 import app from '../../app.js';
 import { getDb } from '../../src/db/knex.js';
 
@@ -13,10 +14,11 @@ function tokenFor(user) {
     return jwt.sign({ sub: user.id, role: user.role, email: user.email }, jwtSecret, { expiresIn: '1h' });
 }
 
-function bookingRequest(eventId, user = customer, body = { tickets: 2 }) {
+function bookingRequest(eventId, user = customer, body = { tickets: 2 }, idempotencyKey = randomUUID()) {
     return request(app)
         .post(`/api/events/${eventId}/book`)
         .set('Authorization', `Bearer ${tokenFor(user)}`)
+        .set('Idempotency-Key', idempotencyKey)
         .send(body);
 }
 
@@ -98,6 +100,52 @@ describe('POST /api/events/:id/book', () => {
         expect(Number(updatedEvent.available_seats)).toBe(8);
     });
 
+    it('returns the original result and reserves inventory only once when a request is retried', async () => {
+        const event = await createEvent();
+        const key = randomUUID();
+        const firstResponse = await bookingRequest(event.id, customer, { tickets: 2 }, key);
+        const retryResponse = await bookingRequest(event.id, customer, { tickets: 2 }, key);
+
+        expect(firstResponse.status).toBe(201);
+        const cancelResponse = await request(app)
+            .post(`/api/bookings/${firstResponse.body.booking.id}/cancel`)
+            .set('Authorization', `Bearer ${tokenFor(customer)}`);
+        expect(cancelResponse.status).toBe(200);
+        const retryAfterCancellation = await bookingRequest(event.id, customer, { tickets: 2 }, key);
+
+        expect(retryResponse.status).toBe(201);
+        expect(retryResponse.body).toEqual(firstResponse.body);
+        expect(retryAfterCancellation.body).toEqual(firstResponse.body);
+        expect(await db('bookings').where({ user_id: customer.id, idempotency_key: key })).toHaveLength(1);
+        expect((await db('bookings').where({ user_id: customer.id, idempotency_key: key }).first()).status)
+            .toBe('cancelled');
+        expect(Number((await db('events').where({ id: event.id }).first()).available_seats)).toBe(10);
+    });
+
+    it('scopes an idempotency key to the authenticated user', async () => {
+        const event = await createEvent();
+        const key = randomUUID();
+        const firstResponse = await bookingRequest(event.id, customer, { tickets: 1 }, key);
+        const otherUserResponse = await bookingRequest(event.id, otherCustomer, { tickets: 1 }, key);
+
+        expect(firstResponse.status).toBe(201);
+        expect(otherUserResponse.status).toBe(201);
+        expect(otherUserResponse.body.booking.id).not.toBe(firstResponse.body.booking.id);
+        expect(await db('bookings').where({ idempotency_key: key })).toHaveLength(2);
+    });
+
+    it('rejects reusing a key for different request details', async () => {
+        const event = await createEvent();
+        const key = randomUUID();
+        await bookingRequest(event.id, customer, { tickets: 1 }, key);
+        const response = await bookingRequest(event.id, customer, { tickets: 2 }, key);
+
+        expect(response.status).toBe(409);
+        expect(response.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
+        expect(await db('bookings').where({ user_id: customer.id })).toHaveLength(1);
+        expect(Number((await db('events').where({ id: event.id }).first()).available_seats)).toBe(9);
+    });
+
     it.each([
         ['missing tickets', {}],
         ['zero tickets', { tickets: 0 }],
@@ -145,6 +193,17 @@ describe('POST /api/events/:id/book', () => {
         const event = await createEvent();
         const response = await request(app).post(`/api/events/${event.id}/book`).send({ tickets: 1 });
         expect(response.status).toBe(401);
+    });
+
+    it('requires an Idempotency-Key header', async () => {
+        const event = await createEvent();
+        const response = await request(app)
+            .post(`/api/events/${event.id}/book`)
+            .set('Authorization', `Bearer ${tokenFor(customer)}`)
+            .send({ tickets: 1 });
+
+        expect(response.status).toBe(400);
+        expect(response.body.code).toBe('INVALID_IDEMPOTENCY_KEY');
     });
 
     it('uses the JWT identity and ignores client-supplied identity and prices', async () => {

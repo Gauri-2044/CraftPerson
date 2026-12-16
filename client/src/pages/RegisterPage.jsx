@@ -10,7 +10,17 @@ function validate({ name, email, password, confirm }) {
   const errors = {};
   if (!name.trim()) errors.name = 'Enter your name.';
   if (!EMAIL_PATTERN.test(email)) errors.email = 'Enter a valid email address.';
-  if (password.length < 8) errors.password = 'Use at least 8 characters.';
+  if (
+    typeof password !== 'string' ||
+    password.length < 8 ||
+    Buffer.byteLength(password, 'utf8') > 72
+  ) {
+    throw new AuthServiceError(
+      'Invalid password length',
+      'VALIDATION_ERROR',
+      400
+    );
+  }
   if (confirm !== password) errors.confirm = 'Passwords do not match.';
   return errors;
 }

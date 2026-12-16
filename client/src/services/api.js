@@ -8,11 +8,11 @@ export class ApiError extends Error {
   }
 }
 
-let onUnauthorized = () => {};
+let onUnauthorized = () => { };
 export const setUnauthorizedHandler = (handler) => { onUnauthorized = handler; };
 
-async function request(path, { method = 'GET', body, auth = true, signal } = {}) {
-  const headers = { 'Content-Type': 'application/json' };
+async function request(path, { method = 'GET', body, auth = true, signal, headers: extraHeaders } = {}) {
+  const headers = { 'Content-Type': 'application/json', ...extraHeaders };
 
   let response;
   try {
@@ -123,8 +123,12 @@ const realApi = {
   updateEvent: async (id, form) => mapEvent(await request(`/events/${id}`, { method: 'PUT', body: toUpdateEventPayload(form) })),
   deleteEvent: (id) => request(`/events/${id}`, { method: 'DELETE' }),
   addSeats: (id, seats) => request(`/events/${id}/add-seats`, { method: 'POST', body: { seats } }),
-  bookTickets: async (id, tickets) => {
-    const result = await request(`/events/${id}/book`, { method: 'POST', body: { tickets } });
+  bookTickets: async (id, tickets, idempotencyKey = crypto.randomUUID()) => {
+    const result = await request(`/events/${id}/book`, {
+      method: 'POST',
+      body: { tickets },
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
     return { ...result, booking: mapBooking(result.booking) };
   },
   getMyBookings: async () => unwrapList(await request('/bookings/me'), 'bookings', 'data').map(mapBooking),
